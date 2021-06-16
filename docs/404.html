@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!-- <!DOCTYPE html>
 <html>
 	<head>
 		<meta charset="utf-8" />
@@ -47,4 +47,9 @@
 		</script>
 	</head>
 	<body></body>
-</html>
+</html> -->
+<script>
+	const path = window.location.pathname.slice(1);
+	localStorage.setItem("path", path);
+	window.location.href = "../";
+</script>
