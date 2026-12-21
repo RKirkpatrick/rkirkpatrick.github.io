@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import Skill from "./Common/Skill";
@@ -13,6 +13,12 @@ import unrealLogo from "../img/logos/Unreal_Engine_Logo.svg";
 import GithubCard from "./Common/GithubCard";
 
 export default function About() {
+	const [location, setLocation] = useState("");
+
+	useEffect(() => {
+		setLocation(atob("UG9ydGxhbmQgbWV0cm8gYXJlYSwgT3JlZ29u"));
+	}, []);
+
 	const formatter = new Intl.DateTimeFormat("default", {
 		month: "short",
 		year: "numeric",
@@ -78,7 +84,7 @@ export default function About() {
 						<Link to="/">{process.env.REACT_APP_AUTHOR}</Link>
 					</p>
 					<p>
-						<i className="material-icons">location_city</i> Oregon
+						<i className="material-icons">location_city</i> {location}
 					</p>
 					<p>
 						<i className="material-icons">email</i>{" "}
