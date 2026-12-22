@@ -1,16 +1,13 @@
 # Development & Deployment Guide
 
-Local setup, content authoring workflows, troubleshooting, and GitHub Pages release instructions for `rkirkpatrick.github.io`.
+Local setup, content authoring workflows, and GitHub Pages release instructions for `rkirkpatrick.github.io`.
 
 ---
 
 ## Prerequisites
 
 - **Node.js & npm:**
-  - The repository was created with `react-scripts@5.0.0` and CI targets **Node.js 16.x** (`.github/workflows/build.yml`).
-  - On **Node.js 17+** (Node 18 / 20 / 22), Webpack 5 inside `react-scripts@5.0.0` may throw `ERR_OSSL_EVP_UNSUPPORTED` unless OpenSSL's legacy provider is enabled:
-    - **PowerShell:** `$env:NODE_OPTIONS="--openssl-legacy-provider"`
-    - **Bash / zsh:** `export NODE_OPTIONS=--openssl-legacy-provider`
+  - CI targets **Node.js 24.x** (`.github/workflows/build.yml`). Node.js 22 LTS or newer is recommended (required by Vitest 5).
 - **Python 3** *(optional)*: Only needed if running the local Markdown-escaping helper scripts (`convertMarkdown.py` / `convertMarkdown2.py`).
 
 ---
@@ -24,14 +21,21 @@ npm ci
 # or: npm install
 ```
 
-Start the local dev server at `http://localhost:3000`:
+Start the local Vite dev server at `http://localhost:3000`:
 
 ```bash
 npm start
+# or: npm run dev
+```
+
+Preview the compiled `docs/` production bundle locally:
+
+```bash
+npm run preview
 ```
 
 When running on `localhost`:
-- **Google Analytics** (`public/index.html`) automatically enables `debug_mode: true`.
+- **Google Analytics** (`index.html`) automatically enables `debug_mode: true`.
 - **Formspree** (`src/Layout/Contact.jsx`) automatically sets `{ debug: true }`.
 
 ---
@@ -63,7 +67,7 @@ When running on `localhost`:
    export default ExampleProject;
    ```
 2. Register the component in `projectRoutes` inside `src/Layout/Projects/index.jsx` under `School`, `Personal`, or `Business`. Both the `<Route>` and the top navigation mega-menu update automatically.
-3. Store screenshots in `public/img/<slug>/` and reference them via `/img/<slug>/<filename>` (e.g., with `<Masonry>` from `src/Layout/Common/Masonry.jsx`).
+3. Store screenshots in `public/img/<slug>/` (strip EXIF/GPS metadata from photos before committing) and reference them via `/img/<slug>/<filename>` (e.g., with `<Masonry>` from `src/Layout/Common/Masonry.jsx`).
 
 ### Using Markdown Conversion Helpers
 Several project pages embed raw Markdown inside JSX template literals via `<ReactMarkdown>`. Two small Python utilities in the repo root assist with escaping raw Markdown copied into a local `test.txt` file (writing output to `test2.txt`—do not commit temporary `test*.txt` files):
@@ -76,33 +80,34 @@ Several project pages embed raw Markdown inside JSX template literals via `<Reac
 
 GitHub Pages serves static files directly from the committed **`docs/`** folder on the `master` branch using custom domain `www.ryankirkpatrick.net` (`CNAME`).
 
-### On Linux / macOS / Git Bash / WSL
+Run on Linux, macOS, or Windows (PowerShell/cmd):
+
 ```bash
 npm run build
 ```
-This runs `react-scripts build` (outputting to `docs/` per `BUILD_PATH=docs` in `.env`) and copies `404.html` and `CNAME` into `docs/`.
 
-### On Windows PowerShell
-Because `package.json`'s `build` script chains POSIX `cp` with `&&`, either run `npm run build` inside **Git Bash**, or run the equivalent steps in PowerShell:
-```powershell
-npx react-scripts build
-Copy-Item ./404.html ./docs/404.html -Force
-Copy-Item ./CNAME ./docs/CNAME -Force
-```
+Vite builds directly into `docs/` (with `sourcemap: false` per `vite.config.js`) and copies `public/404.html` and `public/CNAME` into `docs/`.
 
 ### Pre-Commit Deployment Checklist
 Before committing a production build:
 1. Verify `docs/CNAME` exists and contains `www.ryankirkpatrick.net`.
 2. Verify `docs/404.html` exists (required for client-side route reloads on GitHub Pages).
-3. Review `git status` and `git diff` to ensure no unintended temporary files or private data were included.
-4. Commit both `src/` changes and the regenerated `docs/` artifacts to `master`, then push to deploy.
+3. Verify no `*.map` source maps exist under `docs/`.
+4. Review `git status` and `git diff` to ensure no unintended temporary files or private data were included.
+5. Commit both `src/` changes and the regenerated `docs/` artifacts to `master`, then push to deploy.
 
 ---
 
-## Testing
+## Testing & Auditing
 
 ```bash
 npm test
 ```
 
-> **Note:** `src/App.test.js` currently still holds the default Create React App boilerplate test (`renders learn react link`), which expects text not present in the portfolio and omits `<BrowserRouter>` and `<HelmetProvider>`. Update `src/App.test.js` to wrap `<App />` in `<BrowserRouter>` and `<HelmetProvider>` when adding component tests.
+Runs `vitest run` in non-watch mode using `jsdom` and `@testing-library/react` (`src/App.test.jsx` stubs `fetch` for `GithubCard` and verifies that the `About` heading and author link render).
+
+To check dependencies for known security advisories:
+
+```bash
+npm audit
+```

@@ -6,10 +6,11 @@ Instructions and guardrails for AI coding agents working in `rkirkpatrick.github
 
 Personal portfolio Single Page Application (SPA) for **Ryan Kirkpatrick**, deployed via **GitHub Pages** from the tracked `docs/` folder and served at `https://www.ryankirkpatrick.net` (`https://rkirkpatrick.github.io/`).
 
-- **Framework:** React 17 (`react-scripts` 5.0.0 / Create React App, non-ejected)
-- **Routing:** React Router v5 (`react-router-dom@^5.2.0` + `react-router-hash-link@^2.4.3`)
-- **Head Management:** `react-helmet-async`
-- **Content & Code Blocks:** `react-markdown` v6 + `react-syntax-highlighter` (Prism `tomorrow` theme)
+- **Framework:** React 18 (`react@^18.3.1`, `react-dom@^18.3.1`)
+- **Build & Test Tooling:** Vite 6 (`vite.config.js`) + Vitest 5 (`jsdom`)
+- **Routing:** React Router v5 (`react-router-dom@^5.3.4` + `react-router-hash-link@^2.4.3`)
+- **Head Management:** `react-helmet-async` v2
+- **Content & Code Blocks:** `react-markdown` v9 + `react-syntax-highlighter` (Prism `tomorrow` theme)
 - **Contact Form:** `@formspree/react`
 - **Styling:** Custom CSS with CSS variables, dark mode (`Darkmode.jsx`), and Neumorphic utility classes (`Neumorphic.css`)
 
@@ -20,21 +21,22 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for system design and [DEVELOPMENT.md](
 ## Critical Guardrails & Pitfalls
 
 1. **Do NOT run `npm run build` unless explicitly asked to produce a release build:**
-   - `.env` sets `BUILD_PATH=docs`, which is the committed GitHub Pages publish directory. Running `npm run build` rewrites tracked production bundles in `docs/`.
-   - The `build` script in `package.json` (`react-scripts build && cp ./404.html ./docs/404.html && cp ./CNAME ./docs/CNAME`) uses POSIX `&&` and `cp`. It runs as-is in Linux CI / Git Bash / WSL, whereas Windows PowerShell 5.1 does not support `&&` directly.
+   - `vite.config.js` sets `build.outDir: "docs"` with `emptyOutDir: true` and `sourcemap: false`. Running `npm run build` rewrites tracked production bundles in `docs/`.
+   - Keep `public/404.html` and `public/CNAME` in sync with root `404.html` and `CNAME` so Vite automatically copies both into `docs/` on build (no POSIX `cp` step required).
+   - **Never** create a `public/index.html` file—Vite's HTML entry point is the root `index.html`, and a file in `public/index.html` would overwrite the built `docs/index.html`.
 2. **Do NOT commit, push, or rewrite git history unless explicitly instructed:**
    - Default branch is `master`.
-3. **Use React Router v5 APIs (not v6):**
-   - Use `<Switch>`, `<Route exact path="...">`, `render={() => ...}`, and `useHistory()`.
-   - Do **not** introduce `<Routes>`, `element={...}`, or `useNavigate()`.
+3. **Use React Router v5 APIs (not v6) and preserve `<Router>` outside `<StrictMode>`:**
+   - Use `<Switch>`, `<Route exact path="...">`, `render={() => ...}`, and `useHistory()`. Do **not** introduce `<Routes>`, `element={...}`, or `useNavigate()`.
+   - In `src/index.jsx`, keep `<BrowserRouter>` **outside** `<React.StrictMode>` to prevent the React 18 dev double-mount bug with React Router v5 listeners.
 4. **Ignore legacy vanilla JS files in `public/javascript/`:**
-   - `public/javascript/darkmode.js` and `public/javascript/toggle-nav.js` are unreferenced pre-React remnants (not loaded by `public/index.html`).
+   - `public/javascript/darkmode.js` and `public/javascript/toggle-nav.js` are unreferenced pre-React remnants (not loaded by `index.html`).
    - Active dark mode logic lives in `src/Layout/Common/Darkmode.jsx` (`Darkmode.css`), and mobile/desktop navigation toggling lives in `src/Layout/Common/Header.jsx` (`Menu.css`).
-5. **Known `src/App.test.js` state:**
-   - `src/App.test.js` still contains Create React App's default `/learn react/i` boilerplate test and does not wrap `<App />` in `<BrowserRouter>` and `<HelmetProvider>`. Expect `npm test` to fail until `src/App.test.js` is updated with proper providers and assertions.
-6. **Public repository privacy & obfuscation:**
-   - Everything in `src/`, `.env`, and `docs/` is publicly visible on GitHub. Never place private API keys or sensitive PII in `.env` or source files (use gitignored `.env*.local` only for local-only overrides, keeping in mind CRA still inlines `REACT_APP_*` into built bundles).
+5. **Public repository privacy & asset hygiene:**
+   - Everything in `src/`, `public/`, `.env`, and `docs/` is publicly visible on GitHub. Never place private API keys or sensitive PII in `.env` or source files.
    - Personal location text in `src/Layout/About.jsx` is intentionally Base64-decoded on mount (`atob(...)` inside `useEffect`) to deter basic static text scrapers—preserve this pattern when updating location info.
+   - Keep production source maps disabled (`build.sourcemap: false` in `vite.config.js`), and strip EXIF/GPS metadata from any new photos added under `src/img/` or `public/img/`.
+   - Use GitHub's noreply address (`39039840+RKirkpatrick@users.noreply.github.com`) for repo commits rather than personal email addresses.
 
 ---
 
@@ -49,7 +51,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for system design and [DEVELOPMENT.md](
   - Anchor/section jumps: `<HashLink smooth to="/#section">` from `react-router-hash-link`.
   - External URLs: Always use `<ExtLink to="https://...">` from `src/Layout/Common/ExtLink.jsx` (enforces `target="_blank"` and `rel="noopener noreferrer"`).
 - **Environment Metadata:**
-  - Reference `process.env.REACT_APP_AUTHOR` and `process.env.REACT_APP_SLOGAN` (defined in `.env`) for page titles, `<Helmet>` tags, and copyright attributions rather than hardcoding author strings.
+  - Reference `process.env.REACT_APP_AUTHOR` and `process.env.REACT_APP_SLOGAN` (defined in `.env` and injected via `vite.config.js` `define`) for page titles, `<Helmet>` tags, and copyright attributions rather than hardcoding author strings.
 - **Styling & Theming:**
   - Reuse neumorphic classes from `src/Layout/Common/Neumorphic.css` (`neu-flat`, `neu-flat-hover-concave`, `neu-pressed`, `neu-concave`, `neu-convex`, `radius-scaled`).
   - Colors must respect CSS custom properties defined on `:root` in `src/App.css` (`--backgroundcolor`, `--textcolor`, `--navbackground`, `--neumorphic-tl`, `--neumorphic-br`, etc.) so light and dark themes both render legibly.

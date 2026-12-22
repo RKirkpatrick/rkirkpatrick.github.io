@@ -1,7 +1,5 @@
-// import SyntaxHighlighter from "react-syntax-highlighter/dist/cjs/default-highlight";
-// import DefaultCSS from "highlight.js/styles/default.css";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { tomorrow } from "react-syntax-highlighter/dist/cjs/styles/prism";
+import { tomorrow } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 const CodeBlock = ({ language, children, ...props }) => {
 	return (
