@@ -125,12 +125,6 @@ export default function Contact() {
 						</fieldset>
 					</div>
 					<fieldset className="submit-field">
-						{/* <input type="hidden" id="token" name="token" />
-						<label htmlFor="post"></label> */}
-						{/* <div
-							className="g-recaptcha"
-							data-sitekey="REDACTED_RECAPTCHA_SITEKEY"
-						></div> */}
 						<input
 							className="button"
 							name="post"

@@ -6,15 +6,15 @@ System architecture, routing design, component structure, and deployment pipelin
 
 ## High-Level Overview
 
-The site is a purely client-side **React 17 Single Page Application** built with Create React App (`react-scripts` v5) and hosted statically on **GitHub Pages** from the repository's `docs/` directory. There is no custom backend server; dynamic features rely on third-party client-side integrations (Formspree, GitHub REST API, Google Analytics).
+The site is a purely client-side **React 18 Single Page Application** built with **Vite 6** and tested with **Vitest**, hosted statically on **GitHub Pages** from the repository's `docs/` directory. There is no custom backend server; dynamic features rely on third-party client-side integrations (Formspree, GitHub REST API, Google Analytics).
 
 ```mermaid
 flowchart TD
     Browser["Browser (www.ryankirkpatrick.net)"]
     GHPages["GitHub Pages (serves /docs)"]
     FourOhFour["404.html (stores path in localStorage)"]
-    IndexHTML["public/index.html -> docs/index.html"]
-    IndexJS["src/index.js (BrowserRouter + HelmetProvider)"]
+    IndexHTML["index.html -> docs/index.html"]
+    IndexJSX["src/index.jsx (createRoot + BrowserRouter + HelmetProvider)"]
     AppJSX["src/App.jsx (restores localStorage path)"]
     LayoutJSX["src/Layout/index.jsx (Header + Switch + Footer)"]
 
@@ -30,7 +30,7 @@ flowchart TD
     GHPages -- "Direct deep link (e.g. /contact)" --> FourOhFour
     FourOhFour -- "Redirect to root" --> IndexHTML
     GHPages -- "Root /" --> IndexHTML
-    IndexHTML --> IndexJS --> AppJSX --> LayoutJSX
+    IndexHTML --> IndexJSX --> AppJSX --> LayoutJSX
     LayoutJSX --> About
     LayoutJSX --> Projects
     LayoutJSX --> Contact
@@ -46,17 +46,17 @@ flowchart TD
 ```text
 rkirkpatrick.github.io/
 ├── .github/workflows/
-│   └── build.yml            # GitHub Actions CI (Node 16.x: npm ci, build, test)
+│   └── build.yml            # GitHub Actions CI (Node 24.x: npm ci, build, test)
 ├── docs/                    # Compiled production output served by GitHub Pages
 ├── public/                  # Static assets copied verbatim into docs/ on build
 │   ├── img/                 # Static project screenshots & portraits (/img/...)
 │   ├── javascript/          # Legacy pre-React scripts (unreferenced)
+│   ├── 404.html             # GitHub Pages 404 SPA redirect shim
 │   ├── CNAME                # Custom domain declaration (www.ryankirkpatrick.net)
-│   ├── index.html           # HTML shell (Material Icons, FontAwesome, gtag, reCAPTCHA)
 │   ├── manifest.json        # PWA web app manifest
 │   └── robots.txt           # Crawler directives
 ├── src/
-│   ├── img/                 # Bundled portrait srcSet images & skill SVG logos
+│   ├── img/                 # Bundled EXIF-stripped portraits & skill SVG logos
 │   ├── Layout/
 │   │   ├── Common/          # Reusable UI & theme components
 │   │   │   ├── CodeHL.jsx       # Prism syntax highlighting & react-markdown adapter
@@ -82,14 +82,17 @@ rkirkpatrick.github.io/
 │   │   └── index.jsx        # Page frame (Header, <main id="top"> Switch, Footer)
 │   ├── App.css              # Global CSS variables, responsive layout & print styles
 │   ├── App.jsx              # Root SPA path restoration & top-level Route
+│   ├── App.test.jsx         # Vitest + React Testing Library smoke test
 │   ├── index.css            # Base reset / typography defaults
-│   └── index.js             # ReactDOM.render root with BrowserRouter & HelmetProvider
-├── .env                     # Build config (BUILD_PATH=docs) & public author/slogan vars
-├── 404.html                 # GitHub Pages 404 SPA redirect shim (copied to docs/)
-├── CNAME                    # Custom domain file copied to docs/ during build
+│   └── index.jsx            # React 18 createRoot entry with BrowserRouter & HelmetProvider
+├── .env                     # Public author/slogan env vars (REACT_APP_*)
+├── 404.html                 # Root copy of GitHub Pages 404 SPA redirect shim
+├── CNAME                    # Root copy of custom domain declaration
+├── index.html               # Vite HTML entry (Material Icons, FontAwesome, gtag, reCAPTCHA)
+├── vite.config.js           # Vite build/dev/test config (outDir: "docs", sourcemap: false)
 ├── convertMarkdown.py       # Utility to convert raw text into concatenated JS strings
 ├── convertMarkdown2.py      # Utility to escape backticks for JS template literals
-└── package.json             # Dependencies, scripts, and browserslist
+└── package.json             # ESM dependencies, overrides, and npm scripts
 ```
 
 ---
@@ -97,7 +100,7 @@ rkirkpatrick.github.io/
 ## Routing & GitHub Pages Deep-Link Recovery
 
 ### Application Route Tree
-1. **`src/index.js`** mounts `<BrowserRouter>` and `<HelmetProvider>`.
+1. **`src/index.jsx`** mounts `<BrowserRouter>` *outside* `<React.StrictMode>` (preserving React Router v5 listener stability under React 18 dev double-mounting) and `<HelmetProvider>`.
 2. **`src/App.jsx`** renders `<Layout />` for `path="/"` and checks `localStorage.getItem("path")` on mount.
 3. **`src/Layout/index.jsx`** renders `<Header />`, `<main id="top">`, and `<Footer />`, switching across:
    - `/projects` -> `src/Layout/Projects/index.jsx` (sub-switch over `projectRoutes`, falling back to `NotFound`)
@@ -109,7 +112,7 @@ rkirkpatrick.github.io/
 Because GitHub Pages serves static files from `docs/`, requesting a deep URL (such as `/contact` or `/projects/raedam`) directly from the server triggers GitHub Pages' `docs/404.html`:
 1. **`404.html`** strips the leading `/` from `window.location.pathname`, writes it to `localStorage.setItem("path", path)`, and redirects via `window.location.href = "../"`.
 2. When the root SPA loads, **`src/App.jsx`** reads `localStorage.getItem("path")`, clears the key, and calls `history.replace(path)` to navigate React Router to the intended client route.
-3. *(Legacy fallback note)* `public/index.html` also includes the `rafgraph/spa-github-pages` query-string restoration snippet (`/?/...`), while the corresponding script block in `404.html` is commented out in favor of the `localStorage` redirect.
+3. *(Legacy fallback note)* `index.html` also includes the `rafgraph/spa-github-pages` query-string restoration snippet (`/?/...`), while the corresponding script block in `404.html` is commented out in favor of the `localStorage` redirect.
 
 ### Data-Driven Project Registry
 `src/Layout/Projects/index.jsx` exports `projectRoutes`, an object keyed by category (`School`, `Personal`, `Business`). This single structure drives two parts of the UI:
@@ -134,19 +137,19 @@ Because GitHub Pages serves static files from `docs/`, requesting a deep URL (su
 | :--- | :--- | :--- |
 | **GitHub REST API** | `src/Layout/Common/GithubCard.jsx` | Fetches live `stargazers_count`, `forks_count`, `description`, `language`, and fork `parent` from `https://api.github.com/repos/{user}/{repo}`. Maps language colors via `GithubColors.json`. |
 | **Formspree** | `src/Layout/Contact.jsx` | Submits contact form entries via `useForm("mlealbay")` (`debug: true` automatically when `hostname === "localhost"`). |
-| **Google Analytics 4** | `public/index.html` | Tracks page loads via `gtag.js` (`G-9XPS0HJQC3`), automatically enabling `debug_mode: true` on `localhost`. |
-| **Icon CDNs** | `public/index.html` | Loads Google Material Icons stylesheet (`material-icons`) and FontAwesome Kit (`8cbe9a2bad.js`). |
-| **Google reCAPTCHA** | `public/index.html` / `Contact.jsx` | `recaptcha/api.js` script is loaded in `index.html`; widget markup in `Contact.jsx` is currently commented out pending verification wiring. |
+| **Google Analytics 4** | `index.html` | Tracks page loads via `gtag.js` (`G-9XPS0HJQC3`), automatically enabling `debug_mode: true` on `localhost`. |
+| **Icon CDNs** | `index.html` | Loads Google Material Icons stylesheet (`material-icons`) and FontAwesome Kit (`8cbe9a2bad.js`). |
+| **Google reCAPTCHA** | `index.html` | `recaptcha/api.js` script is loaded in `index.html` for future contact form verification wiring. |
 
 ---
 
 ## Build & Deployment Pipeline
 
-1. **Configuration (`.env`):**
-   - `BUILD_PATH=docs` directs `react-scripts build` to emit production assets directly into `./docs` instead of `./build`.
-   - `REACT_APP_AUTHOR` and `REACT_APP_SLOGAN` are interpolated into `%REACT_APP_*%` placeholders in `public/index.html` and `process.env.REACT_APP_*` in JSX at build time.
+1. **Configuration (`.env` & `vite.config.js`):**
+   - `vite.config.js` configures `envPrefix: ["VITE_", "REACT_APP_"]`, injects `process.env.REACT_APP_AUTHOR` and `process.env.REACT_APP_SLOGAN` via `define`, writes output to `docs/` (`emptyOutDir: true`), and disables source maps (`sourcemap: false`).
+   - Root `index.html` replaces `%REACT_APP_AUTHOR%` and `%REACT_APP_SLOGAN%` natively via Vite's HTML env substitution.
 2. **Production Build (`package.json`):**
-   - `npm run build` runs `react-scripts build && cp ./404.html ./docs/404.html && cp ./CNAME ./docs/CNAME` to ensure GitHub Pages retains custom domain binding (`www.ryankirkpatrick.net`) and SPA 404 redirection after Create React App cleans `docs/`.
+   - `npm run build` runs `vite build`, compiling JS/CSS/media into `docs/assets/` and copying `public/` (including `public/404.html` and `public/CNAME`) verbatim into `docs/`.
 3. **Continuous Integration (`.github/workflows/build.yml`):**
-   - Runs on pushes and pull requests to `master` on `ubuntu-latest` with Node.js `16.x` (`npm ci`, `npm run build --if-present`, `npm test`).
+   - Runs with least-privilege `permissions: contents: read` on pushes and pull requests to `master` on `ubuntu-latest` with **Node.js `24.x`** (`npm ci`, `npm run build`, `npm test`).
    - Note: CI validates the build in an ephemeral runner; actual GitHub Pages updates occur when freshly built `docs/` artifacts are committed and pushed to `master`.

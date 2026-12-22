@@ -154,14 +154,6 @@ export default function Header() {
 									<i className="fab fa-github"></i> Personal Github
 								</ExtLink>
 							</li>
-							{/* <li>
-								<ExtLink
-									to="https://www.hackerrank.com/"
-									onClick={closeNav}
-								>
-									<i className="fab fa-hackerrank"></i> HackerRank
-								</ExtLink>
-							</li> */}
 						</ul>
 					</li>
 					<li>
